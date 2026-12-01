@@ -25,8 +25,8 @@ the puzzle input to `inputs/day01.txt` and prints its first lines. If the puzzle
 yet, the download retries a few times, then fails and keeps the new file: run `make input DAY=01` to
 try again. An input that is already saved is never downloaded again.
 
-Fill in the two parts and their tests, then run `make run DAY=01`. Never commit the puzzle text, its
-examples, or a puzzle input: write test inputs of your own.
+Fill in the two parts and their tests, then run `make run DAY=01`. Never commit the puzzle text or a
+puzzle input. A test may use the puzzle's example input and its expected answer.
 
 Code shared by several days goes in `src/lib.rs`.
 
