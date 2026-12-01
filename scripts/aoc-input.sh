@@ -46,8 +46,8 @@ if [ -e "$input" ]; then
   exit 0
 fi
 
-[ -f .env ] || fail ".env is missing. Create it with one line, session=<token>, where <token> is \
-the value of the session cookie that your browser holds for adventofcode.com"
+[ -f .env ] || fail ".env is missing. Copy .env.example to .env and replace <token> with the \
+value of the session cookie that your browser holds for adventofcode.com"
 
 mkdir -p inputs
 temporary=$(mktemp "inputs/.day$padded.XXXXXX")

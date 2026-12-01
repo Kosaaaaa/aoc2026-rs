@@ -11,8 +11,9 @@ so run it before every push.
 
 ## 🧩 Adding a day
 
-Save the session cookie that your browser holds for adventofcode.com to `.env` in the repository
-root, as one line, `session=<token>`. Git ignores the file. Then run:
+Copy `.env.example` to `.env` and replace `<token>` with the value of the session cookie that your
+browser holds for adventofcode.com. Git ignores `.env`. Keep the file to that one line: each line is
+sent as a cookie. Then run:
 
 ```shell
 make new DAY=01
