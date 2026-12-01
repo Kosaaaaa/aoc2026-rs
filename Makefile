@@ -6,8 +6,11 @@ T ?=
 
 prettier := npx prettier@3.9.0
 
-ci_version = $(call ci_version_once,$(1),$(shell sed -n 's/^  $(1): \([0-9][0-9A-Za-z.+-]*\)$$/\1/p' .github/workflows/ci.yml))
-ci_version_once = $(if $(filter 1,$(words $(2))),$(2),$(error $(1) not found exactly once in .github/workflows/ci.yml))
+cargo_deny_version := 0.20.2
+cargo_nextest_version := 0.9.143
+cargo_shear_version := 1.13.4
+taplo_version := 0.10.0
+typos_version := 1.49.0
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-11s %s\n", $$1, $$2}'
@@ -48,15 +51,15 @@ shear: ## Check for unused dependencies
 deny: ## Check licenses, sources, and bans of dependencies
 	cargo deny --all-features check licenses sources bans
 
-check: fmt-check clippy typos shear deny ## Run the CI checks except zizmor, then the tests the way CI does
+check: fmt-check clippy typos shear deny ## Run every check, then the tests
 	cargo nextest run --workspace --locked --profile ci --cargo-profile fast-build --no-tests=pass
 
-tools: ## Install the tools that CI uses, at the versions that CI pins
-	cargo install --locked cargo-nextest@$(call ci_version,CARGO_NEXTEST_VERSION)
-	cargo install --locked cargo-deny@$(call ci_version,CARGO_DENY_VERSION)
-	cargo install --locked cargo-shear@$(call ci_version,CARGO_SHEAR_VERSION)
-	cargo install --locked taplo-cli@$(call ci_version,TAPLO_VERSION)
-	cargo install --locked typos-cli@$(call ci_version,TYPOS_VERSION)
+tools: ## Install the tools that the checks use, at pinned versions
+	cargo install --locked cargo-nextest@$(cargo_nextest_version)
+	cargo install --locked cargo-deny@$(cargo_deny_version)
+	cargo install --locked cargo-shear@$(cargo_shear_version)
+	cargo install --locked taplo-cli@$(taplo_version)
+	cargo install --locked typos-cli@$(typos_version)
 
 hooks: ## Install the prek git hooks
 	prek install

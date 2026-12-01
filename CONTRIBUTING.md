@@ -5,9 +5,9 @@
 [Rust](https://rustup.rs/) is required. The toolchain version is pinned in `rust-toolchain.toml`,
 and rustup installs it on first use.
 
-Run `make help` to list the shortcuts for the commands in this guide. `make check` runs the CI
-checks except zizmor, fixing TOML, Markdown, YAML, and JSON formatting in place, then the tests the
-way CI does.
+Run `make help` to list the shortcuts for the commands in this guide. `make check` runs every check,
+fixing TOML, Markdown, YAML, and JSON formatting in place, then the tests. The repository has no CI,
+so run it before every push.
 
 ## 🧩 Adding a day
 
@@ -95,10 +95,10 @@ cargo deny --all-features check licenses sources bans
 
 ## 🪝 Git hooks
 
-Hooks are optional locally, but CI runs them on all files. [prek](https://prek.j178.dev/) formats
-files and fixes unambiguous typos in place before a commit, and runs clippy before a push. A hook
-that changes a file fails the commit, so review and stage the changes, then commit again. The hooks
-call the tools above, so install those first. `make tools` installs the versions that CI uses:
+Install the hooks: nothing else runs these checks. [prek](https://prek.j178.dev/) formats files and
+fixes unambiguous typos in place before a commit, and runs clippy before a push. A hook that changes
+a file fails the commit, so review and stage the changes, then commit again. The hooks call the
+tools above, so install those first. `make tools` installs the pinned versions:
 
 ```shell
 make tools
@@ -120,5 +120,3 @@ becomes the commit body, so write both for someone reading `git log`:
 - Write the title as an imperative sentence in sentence case, with no trailing period and no type
   prefix such as `feat:`. For example: `Solve day 1`.
 - Fill in the Summary and the Test Plan sections of the template, and delete its HTML comments.
-
-The `all required jobs passed` check must succeed before a pull request can be merged.
