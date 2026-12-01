@@ -1,8 +1,9 @@
 - Read CONTRIBUTING.md for guidelines on how to run tools
 - aoc2026-rs holds solutions to [Advent of Code 2026](https://adventofcode.com/2026). The puzzles
   are for the author to solve: NEVER write or suggest a puzzle solution unless asked to
-- NEVER commit puzzle text, its examples, or puzzle inputs, see
-  <https://adventofcode.com/2026/about>. Inputs live in the ignored `inputs/` directory
+- NEVER commit puzzle text or puzzle inputs, see <https://adventofcode.com/2026/about>. Inputs live
+  in the ignored `inputs/` directory. A puzzle's example input and its expected answer may be
+  committed, but only as a test
 - `make new` and `make input` download puzzle inputs for the author only: agents NEVER run them
   against adventofcode.com
 - ALWAYS ensure that new tests use the same style as existing tests for all parts of the test
