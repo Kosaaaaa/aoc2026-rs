@@ -11,35 +11,22 @@ so run it before every push.
 
 ## 🧩 Adding a day
 
-Create `src/bin/dayNN.rs`, with the day zero-padded to two digits. Cargo finds the binary on its
-own:
+Copy `.env.example` to `.env` and replace `<token>` with the value of the session cookie that your
+browser holds for adventofcode.com. Git ignores `.env`. Keep the file to that one line: each line is
+sent as a cookie. Then run:
 
-```rust
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    aoc2026::solve(part_one, part_two)
-}
-
-fn part_one(input: &str) -> usize {
-    input.lines().count()
-}
-
-fn part_two(input: &str) -> usize {
-    input.len()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn part_one_counts_lines() {
-        assert_eq!(part_one("a\nb\n"), 2);
-    }
-}
+```shell
+make new DAY=01
 ```
 
-Save the puzzle input to `inputs/dayNN.txt` and run `make run DAY=NN`. Never commit the puzzle text,
-its examples, or a puzzle input: write test inputs of your own.
+The day may also be written without the leading zero, as in `make new DAY=1`. This copies the
+template, `src/bin/day00.rs`, to `src/bin/day01.rs`, which Cargo finds on its own. It then downloads
+the puzzle input to `inputs/day01.txt` and prints its first lines. If the puzzle is not unlocked
+yet, the download retries a few times, then fails and keeps the new file: run `make input DAY=01` to
+try again. An input that is already saved is never downloaded again.
+
+Fill in the two parts and their tests, then run `make run DAY=01`. Never commit the puzzle text, its
+examples, or a puzzle input: write test inputs of your own.
 
 Code shared by several days goes in `src/lib.rs`.
 
@@ -50,7 +37,7 @@ For running tests, we recommend [nextest](https://nexte.st/).
 To run all tests:
 
 ```shell
-cargo nextest run --no-tests=pass
+cargo nextest run
 ```
 
 To run a specific test by name:

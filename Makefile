@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help build run test test-one fmt fmt-check clippy typos shear deny check tools hooks clean
+.PHONY: help new input build run test test-one fmt fmt-check clippy typos shear deny check tools hooks clean
 
 DAY ?=
 T ?=
@@ -15,6 +15,12 @@ typos_version := 1.49.0
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-11s %s\n", $$1, $$2}'
 
+new: ## Create src/bin/dayDAY.rs from the day00 template and download its input, e.g. make new DAY=01
+	@scripts/aoc-input.sh --new '$(DAY)'
+
+input: ## Download the puzzle input of DAY to inputs/dayDAY.txt, unless it is cached, e.g. make input DAY=01
+	@scripts/aoc-input.sh '$(DAY)'
+
 build: ## Build every binary with the dev profile
 	cargo build --bins
 
@@ -23,7 +29,7 @@ run: ## Run the puzzle of DAY on inputs/dayDAY.txt, e.g. make run DAY=01
 	cargo run --release --bin day$(DAY) < inputs/day$(DAY).txt
 
 test: ## Run all tests
-	cargo nextest run --no-tests=pass
+	cargo nextest run
 
 test-one: ## Run the tests whose name matches T
 	$(if $(T),,$(error Set T, e.g. make test-one T=day01))
@@ -52,7 +58,7 @@ deny: ## Check licenses, sources, and bans of dependencies
 	cargo deny --all-features check licenses sources bans
 
 check: fmt-check clippy typos shear deny ## Run every check, then the tests
-	cargo nextest run --workspace --locked --profile ci --cargo-profile fast-build --no-tests=pass
+	cargo nextest run --workspace --locked --profile ci --cargo-profile fast-build
 
 tools: ## Install the tools that the checks use, at pinned versions
 	cargo install --locked cargo-nextest@$(cargo_nextest_version)

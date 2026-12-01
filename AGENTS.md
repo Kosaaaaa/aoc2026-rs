@@ -3,7 +3,8 @@
   are for the author to solve: NEVER write or suggest a puzzle solution unless asked to
 - NEVER commit puzzle text, its examples, or puzzle inputs, see
   <https://adventofcode.com/2026/about>. Inputs live in the ignored `inputs/` directory
-- NEVER send automated requests to adventofcode.com
+- `make new` and `make input` download puzzle inputs for the author only: agents NEVER run them
+  against adventofcode.com
 - ALWAYS ensure that new tests use the same style as existing tests for all parts of the test
 - ALWAYS check whether the behavior of a new test is already covered by an existing test
 - PREFER running specific tests over running the entire test suite
