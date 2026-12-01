@@ -1,6 +1,9 @@
 # Puzzle inputs are not shared, see https://adventofcode.com/2026/about
 /inputs/
 
+# The adventofcode.com session cookie of the author
+/.env
+
 target/
 **/*.rs.bk
 *.pending-snap
