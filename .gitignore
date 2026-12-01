@@ -1,0 +1,13 @@
+# Puzzle inputs are not shared, see https://adventofcode.com/2026/about
+/inputs/
+
+target/
+**/*.rs.bk
+*.pending-snap
+
+**/.DS_Store
+
+.idea
+.vscode
+
+CLAUDE.local.md
