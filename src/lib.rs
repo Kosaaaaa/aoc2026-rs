@@ -1,10 +1,25 @@
 //! Helpers shared by the puzzle binaries in `src/bin/`.
 
+use std::env;
 use std::error::Error;
-use std::fmt::Display;
-use std::io::{self, Read, Write};
+use std::fmt::{self, Display, Formatter};
+use std::io::{self, IsTerminal, Read, StdoutLock, Write};
+use std::time::Instant;
 
-/// Reads the puzzle input from stdin, then writes the answer of each part on a line of its own.
+use peak_alloc::PeakAlloc;
+
+// shortcut: PeakAlloc reallocates by copying into a fresh block, so growing collections run a bit
+// slower and briefly count both blocks. Write a counting allocator over `System` if that skews
+// results.
+#[global_allocator]
+static ALLOCATOR: PeakAlloc = PeakAlloc;
+
+/// Reads the puzzle input from stdin, then writes a block per part to stdout: its answer, its run
+/// time, and its peak heap.
+///
+/// The peak heap counts the bytes that a part allocates on top of what was allocated before it
+/// started. It leaves out the stack and the rest of the process memory. On a terminal, the block
+/// is colored, unless the `NO_COLOR` environment variable is set.
 pub fn solve<A: Display, B: Display>(
     part_one: impl FnOnce(&str) -> A,
     part_two: impl FnOnce(&str) -> B,
@@ -12,7 +27,109 @@ pub fn solve<A: Display, B: Display>(
     let mut input = String::new();
     io::stdin().read_to_string(&mut input)?;
     let mut stdout = io::stdout().lock();
-    writeln!(stdout, "{}", part_one(&input))?;
-    writeln!(stdout, "{}", part_two(&input))?;
+    let style = if stdout.is_terminal() && env::var_os("NO_COLOR").is_none() {
+        &COLOR
+    } else {
+        &PLAIN
+    };
+    run_part(&mut stdout, style, 1, || part_one(&input))?;
+    writeln!(stdout)?;
+    run_part(&mut stdout, style, 2, || part_two(&input))?;
     Ok(())
+}
+
+fn run_part<T: Display>(
+    stdout: &mut StdoutLock<'_>,
+    style: &Style,
+    number: u8,
+    part: impl FnOnce() -> T,
+) -> io::Result<()> {
+    ALLOCATOR.reset_peak_usage();
+    let baseline = ALLOCATOR.current_usage();
+    let start = Instant::now();
+    let answer = part();
+    let elapsed = start.elapsed();
+    let peak_heap = ALLOCATOR.peak_usage().saturating_sub(baseline);
+    let Style {
+        header,
+        label,
+        answer: answer_color,
+        runtime,
+        memory,
+        reset,
+    } = style;
+    writeln!(stdout, "{header}── Part {number} ─────────────{reset}")?;
+    writeln!(
+        stdout,
+        "{label}Answer{reset}   {answer_color}{answer}{reset}"
+    )?;
+    writeln!(
+        stdout,
+        "{label}Runtime{reset}  {runtime}{elapsed:.2?}{reset}"
+    )?;
+    writeln!(
+        stdout,
+        "{label}Memory{reset}   {memory}{}{reset}",
+        Bytes(peak_heap)
+    )
+}
+
+struct Style {
+    header: &'static str,
+    label: &'static str,
+    answer: &'static str,
+    runtime: &'static str,
+    memory: &'static str,
+    reset: &'static str,
+}
+
+const COLOR: Style = Style {
+    header: "\x1b[1;36m",
+    label: "\x1b[2m",
+    answer: "\x1b[1;32m",
+    runtime: "\x1b[33m",
+    memory: "\x1b[35m",
+    reset: "\x1b[0m",
+};
+
+const PLAIN: Style = Style {
+    header: "",
+    label: "",
+    answer: "",
+    runtime: "",
+    memory: "",
+    reset: "",
+};
+
+struct Bytes(usize);
+
+impl Display for Bytes {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        let Self(bytes) = *self;
+        let Some((unit, scale)) = [("GiB", 1 << 30), ("MiB", 1 << 20), ("KiB", 1 << 10)]
+            .into_iter()
+            .find(|&(_, scale)| bytes >= scale)
+        else {
+            return write!(formatter, "{bytes} B");
+        };
+        write!(
+            formatter,
+            "{}.{} {unit}",
+            bytes / scale,
+            bytes % scale * 10 / scale
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_bytes_display() {
+        assert_eq!(Bytes(512).to_string(), "512 B");
+        assert_eq!(Bytes(1536).to_string(), "1.5 KiB");
+        assert_eq!(Bytes(3 << 20).to_string(), "3.0 MiB");
+        assert_eq!(Bytes(5 << 30).to_string(), "5.0 GiB");
+    }
 }

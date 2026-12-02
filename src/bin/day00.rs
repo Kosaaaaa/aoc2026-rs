@@ -3,11 +3,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn part_one(_input: &str) -> usize {
-    0
+    todo!("solve part one")
 }
 
 fn part_two(_input: &str) -> usize {
-    0
+    todo!("solve part two")
 }
 
 #[cfg(test)]

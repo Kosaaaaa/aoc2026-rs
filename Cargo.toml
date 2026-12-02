@@ -54,3 +54,11 @@ opt-level = 1
 lto = "off"
 debug = 0
 strip = "debuginfo"
+
+[dependencies]
+peak_alloc = "0.3.0"
+
+[[bin]]
+name = "day00"
+path = "src/bin/day00.rs"
+test = false
