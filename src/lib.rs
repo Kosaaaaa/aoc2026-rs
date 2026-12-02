@@ -3,14 +3,14 @@
 use std::env;
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
-use std::io::{self, IsTerminal, Read, StdoutLock, Write};
+use std::io::{self, IsTerminal, Read, Write};
 use std::time::Instant;
 
 use peak_alloc::PeakAlloc;
 
-// shortcut: PeakAlloc reallocates by copying into a fresh block, so growing collections run a bit
-// slower and briefly count both blocks. Write a counting allocator over `System` if that skews
-// results.
+// shortcut: PeakAlloc reallocates by copying into a fresh block and zeroes memory by hand instead
+// of through calloc, so growing collections and large zeroed buffers run a bit slower and briefly
+// count both blocks. Write a counting allocator over `System` if that skews results.
 #[global_allocator]
 static ALLOCATOR: PeakAlloc = PeakAlloc;
 
@@ -19,7 +19,15 @@ static ALLOCATOR: PeakAlloc = PeakAlloc;
 ///
 /// The peak heap counts the bytes that a part allocates on top of what was allocated before it
 /// started. It leaves out the stack and the rest of the process memory. On a terminal, the block
-/// is colored, unless the `NO_COLOR` environment variable is set.
+/// is colored, unless the `NO_COLOR` environment variable is set to a non-empty value.
+///
+/// # Errors
+///
+/// Returns an error if reading stdin or writing to stdout fails.
+///
+/// # Panics
+///
+/// Panics if `part_one` or `part_two` panics.
 pub fn solve<A: Display, B: Display>(
     part_one: impl FnOnce(&str) -> A,
     part_two: impl FnOnce(&str) -> B,
@@ -27,11 +35,12 @@ pub fn solve<A: Display, B: Display>(
     let mut input = String::new();
     io::stdin().read_to_string(&mut input)?;
     let mut stdout = io::stdout().lock();
-    let style = if stdout.is_terminal() && env::var_os("NO_COLOR").is_none() {
-        &COLOR
-    } else {
-        &PLAIN
-    };
+    let style =
+        if stdout.is_terminal() && env::var_os("NO_COLOR").is_none_or(|value| value.is_empty()) {
+            &COLOR
+        } else {
+            &PLAIN
+        };
     run_part(&mut stdout, style, 1, || part_one(&input))?;
     writeln!(stdout)?;
     run_part(&mut stdout, style, 2, || part_two(&input))?;
@@ -39,7 +48,7 @@ pub fn solve<A: Display, B: Display>(
 }
 
 fn run_part<T: Display>(
-    stdout: &mut StdoutLock<'_>,
+    output: &mut impl Write,
     style: &Style,
     number: u8,
     part: impl FnOnce() -> T,
@@ -58,17 +67,17 @@ fn run_part<T: Display>(
         memory,
         reset,
     } = style;
-    writeln!(stdout, "{header}── Part {number} ─────────────{reset}")?;
+    writeln!(output, "{header}── Part {number} ─────────────{reset}")?;
     writeln!(
-        stdout,
+        output,
         "{label}Answer{reset}   {answer_color}{answer}{reset}"
     )?;
     writeln!(
-        stdout,
+        output,
         "{label}Runtime{reset}  {runtime}{elapsed:.2?}{reset}"
     )?;
     writeln!(
-        stdout,
+        output,
         "{label}Memory{reset}   {memory}{}{reset}",
         Bytes(peak_heap)
     )
@@ -131,5 +140,28 @@ mod tests {
         assert_eq!(Bytes(1536).to_string(), "1.5 KiB");
         assert_eq!(Bytes(3 << 20).to_string(), "3.0 MiB");
         assert_eq!(Bytes(5 << 30).to_string(), "5.0 GiB");
+    }
+
+    #[test]
+    fn test_run_part_plain() -> Result<(), Box<dyn Error>> {
+        let mut output = Vec::new();
+        run_part(&mut output, &PLAIN, 1, || 42)?;
+        let output = String::from_utf8(output)?;
+        let mut lines = output.lines();
+        assert_eq!(lines.next(), Some("── Part 1 ─────────────"));
+        assert_eq!(lines.next(), Some("Answer   42"));
+        assert!(
+            lines
+                .next()
+                .is_some_and(|line| line.starts_with("Runtime  "))
+        );
+        assert!(
+            lines
+                .next()
+                .is_some_and(|line| line.starts_with("Memory   "))
+        );
+        assert_eq!(lines.next(), None);
+        assert!(!output.contains('\x1b'));
+        Ok(())
     }
 }
