@@ -3,7 +3,11 @@ wildcards = "deny"
 multiple-versions = "allow"
 
 [bans.build]
-allow-build-scripts = []
+allow-build-scripts = [
+  { crate = "proc-macro2" },
+  { crate = "quote" },
+  { crate = "rstest_macros" },
+]
 
 [sources]
 unknown-registry = "deny"
