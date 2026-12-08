@@ -1,4 +1,3 @@
-/// How far part two moves the password start.
 const START_OFFSET: usize = 100_000_000_000_000;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -19,7 +18,11 @@ fn parse(input: &str) -> Option<Parameters<'_>> {
         if let Some(value) = line.strip_prefix("Seed: ") {
             seed = Some(value.trim());
         } else if let Some(value) = line.strip_prefix("Password start: ") {
-            start = value.trim().parse().ok();
+            start = value
+                .trim()
+                .parse::<usize>()
+                .ok()
+                .and_then(|one_based| one_based.checked_sub(1));
         } else if let Some(value) = line.strip_prefix("Password length: ") {
             length = value.trim().parse().ok();
         }
@@ -31,30 +34,31 @@ fn parse(input: &str) -> Option<Parameters<'_>> {
     })
 }
 
-/// The letter at `position` (counted from 0) of the seed, once extended far enough.
-///
-/// Every letter past the seed is a copy of an earlier one, so this follows the copies back into the
-/// seed instead of building the extended string. Step `n + 1` appends the letters at positions `n`
-/// through `2 * n` in reverse, so the letter `k` places into that step's block copies position
-/// `2 * n - k`. Each jump lands near the square root of where it started, so few are needed.
+fn triangular(index: usize) -> usize {
+    index * (index + 1) / 2
+}
+
+fn triangular_index_at_or_below(value: usize) -> Option<usize> {
+    Some((value.checked_mul(8)?.checked_add(1)?.isqrt() - 1) / 2)
+}
+
+fn mirrored_source(step: usize, block_offset: usize, built_length: usize) -> Option<usize> {
+    let source = (2 * step).checked_sub(block_offset)?;
+    (source < built_length).then_some(source)
+}
+
 fn letter_at(seed: &[u8], mut position: usize) -> Option<u8> {
     while let Some(offset) = position.checked_sub(seed.len()) {
-        let step = (offset.checked_mul(8)?.checked_add(1)?.isqrt() - 1) / 2;
-        let block_start = step * (step + 1) / 2;
-        let source = (2 * step).checked_sub(offset - block_start)?;
-        if source >= seed.len() + block_start {
-            return None;
-        }
-        position = source;
+        let step = triangular_index_at_or_below(offset)?;
+        let block_start = triangular(step);
+        position = mirrored_source(step, offset - block_start, seed.len() + block_start)?;
     }
     seed.get(position).copied()
 }
 
-/// The `length` letters from position `start` (counted from 1) of the extended seed.
 fn password(seed: &str, start: usize, length: usize) -> Option<String> {
-    let first = start.checked_sub(1)?;
-    let end = first.checked_add(length)?;
-    let letters = (first..end)
+    let end = start.checked_add(length)?;
+    let letters = (start..end)
         .map(|position| letter_at(seed.as_bytes(), position))
         .collect::<Option<Vec<_>>>()?;
     String::from_utf8(letters).ok()
@@ -91,9 +95,9 @@ mod tests {
     }
 
     #[rstest]
-    #[case("abcde", 1, 5, Some("abcde".to_owned()))]
-    #[case("abcde", 1, 11, Some("abcdeacbedc".to_owned()))]
-    #[case("a", 1, 4, None)]
+    #[case("abcde", 0, 5, Some("abcde".to_owned()))]
+    #[case("abcde", 0, 11, Some("abcdeacbedc".to_owned()))]
+    #[case("a", 0, 4, None)]
     fn test_password(
         #[case] seed: &str,
         #[case] start: usize,
