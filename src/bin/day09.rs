@@ -1,48 +1,124 @@
-/// Row and column steps to the neighbor in each direction: up, right, down, left. The opposite of
-/// direction `d` is `(d + 2) % 4`.
-const DIRECTIONS: [(isize, isize); 4] = [(-1, 0), (0, 1), (1, 0), (0, -1)];
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Direction {
+    Up,
+    Right,
+    Down,
+    Left,
+}
 
-/// Each trace tile, the directions it connects to (in [`DIRECTIONS`] order), and its base print
-/// time in microseconds.
-const SHAPES: [(u8, [bool; 4], usize); 6] = [
-    (b'|', [true, false, true, false], 2),
-    (b'-', [false, true, false, true], 3),
-    (b'F', [false, true, true, false], 5),
-    (b'7', [false, false, true, true], 7),
-    (b'L', [true, true, false, false], 11),
-    (b'J', [true, false, false, true], 13),
+impl Direction {
+    const ALL: [Self; 4] = [Self::Up, Self::Right, Self::Down, Self::Left];
+
+    fn step(self) -> (isize, isize) {
+        match self {
+            Self::Up => (-1, 0),
+            Self::Right => (0, 1),
+            Self::Down => (1, 0),
+            Self::Left => (0, -1),
+        }
+    }
+
+    fn opposite(self) -> Self {
+        match self {
+            Self::Up => Self::Down,
+            Self::Right => Self::Left,
+            Self::Down => Self::Up,
+            Self::Left => Self::Right,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Connection {
+    Unknown,
+    Connected,
+    Disconnected,
+}
+
+impl From<bool> for Connection {
+    fn from(connected: bool) -> Self {
+        if connected {
+            Self::Connected
+        } else {
+            Self::Disconnected
+        }
+    }
+}
+
+type Connections = [Connection; 4];
+
+struct Shape {
+    tile: u8,
+    connections: [bool; 4],
+    print_time: usize,
+}
+
+const SHAPES: [Shape; 6] = [
+    Shape {
+        tile: b'|',
+        connections: [true, false, true, false],
+        print_time: 2,
+    },
+    Shape {
+        tile: b'-',
+        connections: [false, true, false, true],
+        print_time: 3,
+    },
+    Shape {
+        tile: b'F',
+        connections: [false, true, true, false],
+        print_time: 5,
+    },
+    Shape {
+        tile: b'7',
+        connections: [false, false, true, true],
+        print_time: 7,
+    },
+    Shape {
+        tile: b'L',
+        connections: [true, true, false, false],
+        print_time: 11,
+    },
+    Shape {
+        tile: b'J',
+        connections: [true, false, false, true],
+        print_time: 13,
+    },
 ];
-
-/// Whether a tile connects in each direction, where `None` is not known yet.
-type Connections = [Option<bool>; 4];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     aoc2026::solve(part_one, part_two)
 }
 
-/// The position next to `(row, column)` in `direction`, if it is on the board and not an
-/// obstruction.
-fn neighbor(grid: &[&[u8]], row: usize, column: usize, direction: usize) -> Option<(usize, usize)> {
-    let (row_step, column_step) = DIRECTIONS.get(direction)?;
-    let row = row.checked_add_signed(*row_step)?;
-    let column = column.checked_add_signed(*column_step)?;
+fn shape(tile: u8) -> Option<&'static Shape> {
+    SHAPES.iter().find(|shape| shape.tile == tile)
+}
+
+fn count(cell: Connections, state: Connection) -> usize {
+    cell.iter().filter(|&&other| other == state).count()
+}
+
+fn neighbor(
+    grid: &[&[u8]],
+    (row, column): (usize, usize),
+    direction: Direction,
+) -> Option<(usize, usize)> {
+    let (row_step, column_step) = direction.step();
+    let row = row.checked_add_signed(row_step)?;
+    let column = column.checked_add_signed(column_step)?;
     let tile = grid.get(row)?.get(column)?;
     (*tile != b'#').then_some((row, column))
 }
 
-/// The connections of every tile after repeatedly applying two rules until nothing changes: a
-/// tile connects to a neighbor exactly when that neighbor connects back, and every trace connects
-/// in exactly two directions.
 fn deduce(grid: &[&[u8]]) -> Vec<Vec<Connections>> {
     let mut connections: Vec<Vec<Connections>> = grid
         .iter()
         .map(|line| {
             line.iter()
                 .map(|&tile| {
-                    SHAPES
-                        .iter()
-                        .find(|(shape, _, _)| *shape == tile)
-                        .map_or([None; 4], |(_, directions, _)| directions.map(Some))
+                    shape(tile).map_or([Connection::Unknown; 4], |shape| {
+                        shape.connections.map(Connection::from)
+                    })
                 })
                 .collect()
         })
@@ -56,21 +132,24 @@ fn deduce(grid: &[&[u8]]) -> Vec<Vec<Connections>> {
                     continue;
                 }
                 let mut cell = connections[row][column];
-                for (direction, connection) in cell.iter_mut().enumerate() {
-                    if connection.is_none() {
-                        *connection = match neighbor(grid, row, column, direction) {
+                for (direction, connection) in Direction::ALL.into_iter().zip(cell.iter_mut()) {
+                    if *connection == Connection::Unknown {
+                        *connection = match neighbor(grid, (row, column), direction) {
                             Some((other_row, other_column)) => {
-                                connections[other_row][other_column][(direction + 2) % 4]
+                                connections[other_row][other_column][direction.opposite() as usize]
                             }
-                            None => Some(false),
+                            None => Connection::Disconnected,
                         };
                     }
                 }
-                let connected = cell.iter().filter(|&&state| state == Some(true)).count();
-                let disconnected = cell.iter().filter(|&&state| state == Some(false)).count();
+                let connected = count(cell, Connection::Connected);
+                let disconnected = count(cell, Connection::Disconnected);
                 if connected == 2 || disconnected == 2 {
-                    for connection in cell.iter_mut().filter(|state| state.is_none()) {
-                        *connection = Some(disconnected == 2);
+                    for connection in cell
+                        .iter_mut()
+                        .filter(|state| **state == Connection::Unknown)
+                    {
+                        *connection = Connection::from(disconnected == 2);
                     }
                 }
                 if cell != connections[row][column] {
@@ -83,21 +162,16 @@ fn deduce(grid: &[&[u8]]) -> Vec<Vec<Connections>> {
     connections
 }
 
-/// A board whose damaged traces are being repaired into one closed loop through every trace.
 #[derive(Clone)]
 struct Circuit<'a> {
     grid: &'a [&'a [u8]],
     connections: Vec<Vec<Connections>>,
-    /// For a tile at the end of a chain of linked traces, the tile at the chain's other end. An
-    /// unlinked tile is its own other end.
-    ends: Vec<Vec<(usize, usize)>>,
+    other_end: Vec<Vec<(usize, usize)>>,
     traces: usize,
     links: usize,
 }
 
 impl<'a> Circuit<'a> {
-    /// The board with its undamaged traces linked and every forced connection deduced, or `None`
-    /// if the board cannot form a loop.
     fn new(grid: &'a [&'a [u8]]) -> Option<Self> {
         let mut circuit = Self {
             grid,
@@ -107,15 +181,15 @@ impl<'a> Circuit<'a> {
                     line.iter()
                         .map(|&tile| {
                             if tile == b'#' {
-                                [Some(false); 4]
+                                [Connection::Disconnected; 4]
                             } else {
-                                [None; 4]
+                                [Connection::Unknown; 4]
                             }
                         })
                         .collect()
                 })
                 .collect(),
-            ends: grid
+            other_end: grid
                 .iter()
                 .enumerate()
                 .map(|(row, line)| (0..line.len()).map(|column| (row, column)).collect())
@@ -133,10 +207,9 @@ impl<'a> Circuit<'a> {
                 if tile == b'#' {
                     continue;
                 }
-                if let Some((_, directions, _)) = SHAPES.iter().find(|(shape, _, _)| *shape == tile)
-                {
-                    for (direction, &value) in directions.iter().enumerate() {
-                        circuit.link((row, column), direction, value, &mut queue)?;
+                if let Some(shape) = shape(tile) {
+                    for (direction, &value) in Direction::ALL.iter().zip(&shape.connections) {
+                        circuit.link((row, column), *direction, value, &mut queue)?;
                     }
                 }
                 queue.push((row, column));
@@ -146,32 +219,42 @@ impl<'a> Circuit<'a> {
         Some(circuit)
     }
 
-    fn degree(&self, (row, column): (usize, usize)) -> usize {
-        self.connections[row][column]
-            .iter()
-            .filter(|&&state| state == Some(true))
-            .count()
+    fn connection(&self, (row, column): (usize, usize), direction: Direction) -> Connection {
+        self.connections[row][column][direction as usize]
     }
 
-    /// Records whether the tile at `position` connects in `direction`, and queues the tiles whose
-    /// deductions may change. Returns `None` if that breaks a rule: a tile with three connections,
-    /// a connection off the board or into an obstruction, or a loop that leaves traces out.
+    fn set_connection(
+        &mut self,
+        (row, column): (usize, usize),
+        direction: Direction,
+        state: Connection,
+    ) {
+        self.connections[row][column][direction as usize] = state;
+    }
+
+    fn degree(&self, (row, column): (usize, usize)) -> usize {
+        count(self.connections[row][column], Connection::Connected)
+    }
+
     fn link(
         &mut self,
         position: (usize, usize),
-        direction: usize,
+        direction: Direction,
         value: bool,
         queue: &mut Vec<(usize, usize)>,
     ) -> Option<()> {
-        let (row, column) = position;
-        if let Some(existing) = self.connections[row][column][direction] {
-            return (existing == value).then_some(());
+        let state = Connection::from(value);
+        match self.connection(position, direction) {
+            Connection::Unknown => {}
+            existing @ (Connection::Connected | Connection::Disconnected) => {
+                return (existing == state).then_some(());
+            }
         }
-        let Some(other) = neighbor(self.grid, row, column, direction) else {
+        let Some(other) = neighbor(self.grid, position, direction) else {
             if value {
                 return None;
             }
-            self.connections[row][column][direction] = Some(false);
+            self.set_connection(position, direction, state);
             queue.push(position);
             return Some(());
         };
@@ -180,50 +263,57 @@ impl<'a> Circuit<'a> {
             if self.degree(position) == 2 || self.degree(other) == 2 {
                 return None;
             }
-            let first_end = self.ends[row][column];
-            let second_end = self.ends[other.0][other.1];
+            let first_end = self.other_end[position.0][position.1];
+            let second_end = self.other_end[other.0][other.1];
             if first_end == other {
                 if self.links + 1 != self.traces {
                     return None;
                 }
             } else {
-                self.ends[first_end.0][first_end.1] = second_end;
-                self.ends[second_end.0][second_end.1] = first_end;
+                self.other_end[first_end.0][first_end.1] = second_end;
+                self.other_end[second_end.0][second_end.1] = first_end;
                 joined_ends = Some((first_end, second_end));
             }
             self.links += 1;
         }
-        self.connections[row][column][direction] = Some(value);
-        self.connections[other.0][other.1][(direction + 2) % 4] = Some(value);
+        self.set_connection(position, direction, state);
+        self.set_connection(other, direction.opposite(), state);
         queue.push(position);
         queue.push(other);
-        // Linking the two ends of one chain closes a loop, which is only allowed as the last link.
-        // A chain of one link has its ends linked already.
-        if let Some((first_end, second_end)) = joined_ends
-            && (first_end, second_end) != (position, other)
-            && self.links + 1 < self.traces
-            && let Some(direction) = (0..4).find(|&direction| {
-                neighbor(self.grid, first_end.0, first_end.1, direction) == Some(second_end)
-            })
+        if let Some(ends) = joined_ends {
+            self.forbid_closing(ends, queue)?;
+        }
+        Some(())
+    }
+
+    fn forbid_closing(
+        &mut self,
+        (first_end, second_end): ((usize, usize), (usize, usize)),
+        queue: &mut Vec<(usize, usize)>,
+    ) -> Option<()> {
+        let is_last_link = self.links + 1 >= self.traces;
+        if !is_last_link
+            && let Some(direction) = Direction::ALL
+                .into_iter()
+                .find(|&direction| neighbor(self.grid, first_end, direction) == Some(second_end))
+            && self.connection(first_end, direction) != Connection::Connected
         {
             self.link(first_end, direction, false, queue)?;
         }
         Some(())
     }
 
-    /// Applies the rule that every trace connects in exactly two directions to the queued tiles
-    /// until nothing changes. Returns `None` if a tile cannot have two connections.
     fn propagate(&mut self, queue: &mut Vec<(usize, usize)>) -> Option<()> {
         while let Some((row, column)) = queue.pop() {
             let cell = self.connections[row][column];
-            let connected = cell.iter().filter(|&&state| state == Some(true)).count();
-            let disconnected = cell.iter().filter(|&&state| state == Some(false)).count();
+            let connected = count(cell, Connection::Connected);
+            let disconnected = count(cell, Connection::Disconnected);
             if connected > 2 || disconnected > 2 {
                 return None;
             }
             if connected == 2 || disconnected == 2 {
-                for (direction, state) in cell.iter().enumerate() {
-                    if state.is_none() {
+                for (direction, state) in Direction::ALL.into_iter().zip(cell) {
+                    if state == Connection::Unknown {
                         self.link((row, column), direction, disconnected == 2, queue)?;
                     }
                 }
@@ -232,8 +322,6 @@ impl<'a> Circuit<'a> {
         Some(())
     }
 
-    /// Whether every trace can still be reached from every other through connections that are
-    /// not ruled out, which one loop through all traces needs.
     fn viable(&self) -> bool {
         let mut reached: Vec<Vec<bool>> = self
             .grid
@@ -245,36 +333,35 @@ impl<'a> Circuit<'a> {
             Some((row, column))
         });
         let mut stack: Vec<(usize, usize)> = start.into_iter().collect();
-        let mut count = 0;
+        let mut reached_count = 0;
         while let Some((row, column)) = stack.pop() {
             if reached[row][column] {
                 continue;
             }
             reached[row][column] = true;
-            count += 1;
-            for (direction, state) in self.connections[row][column].iter().enumerate() {
-                if *state != Some(false)
-                    && let Some(other) = neighbor(self.grid, row, column, direction)
+            reached_count += 1;
+            for (direction, state) in Direction::ALL
+                .into_iter()
+                .zip(self.connections[row][column])
+            {
+                if state != Connection::Disconnected
+                    && let Some(other) = neighbor(self.grid, (row, column), direction)
                 {
                     stack.push(other);
                 }
             }
         }
-        count == self.traces
+        reached_count == self.traces
     }
 
-    /// Settles every unknown connection where one value breaks a rule after propagation, by
-    /// giving it the other value, until no more can be settled. Returns `None` if both values
-    /// break a rule.
     fn probe(&mut self) -> Option<()> {
         let mut changed = true;
         while changed {
             changed = false;
             for row in 0..self.grid.len() {
                 for column in 0..self.connections[row].len() {
-                    // Right and down reach every connection between two tiles once.
-                    for direction in [1, 2] {
-                        if self.connections[row][column][direction].is_some() {
+                    for direction in [Direction::Right, Direction::Down] {
+                        if self.connection((row, column), direction) != Connection::Unknown {
                             continue;
                         }
                         for value in [true, false] {
@@ -300,11 +387,12 @@ impl<'a> Circuit<'a> {
         self.viable().then_some(())
     }
 
-    /// An unknown connection to guess, preferring the open end of a chain.
-    fn choice(&self) -> Option<((usize, usize), usize)> {
+    fn choice(&self) -> Option<((usize, usize), Direction)> {
         let unknowns = self.connections.iter().enumerate().flat_map(|(row, line)| {
-            line.iter().enumerate().filter_map(move |(column, cell)| {
-                let direction = cell.iter().position(Option::is_none)?;
+            (0..line.len()).filter_map(move |column| {
+                let direction = Direction::ALL.into_iter().find(|&direction| {
+                    self.connection((row, column), direction) == Connection::Unknown
+                })?;
                 Some(((row, column), direction))
             })
         });
@@ -318,8 +406,6 @@ impl<'a> Circuit<'a> {
         fallback
     }
 
-    /// The board with every connection decided, trying both values of a connection whenever
-    /// probing cannot settle any more.
     fn solve(mut self) -> Option<Self> {
         self.probe()?;
         let Some((position, direction)) = self.choice() else {
@@ -340,17 +426,16 @@ impl<'a> Circuit<'a> {
     }
 }
 
-/// The total print time of every tile whose shape is known.
 fn print_time(connections: &[Vec<Connections>]) -> usize {
     connections
         .iter()
         .enumerate()
         .flat_map(|(row, line)| {
             line.iter().enumerate().filter_map(move |(column, cell)| {
-                let (_, _, time) = SHAPES
+                let shape = SHAPES
                     .iter()
-                    .find(|(_, directions, _)| directions.map(Some) == *cell)?;
-                Some(time * (1 + row + 1000 * column))
+                    .find(|shape| shape.connections.map(Connection::from) == *cell)?;
+                Some(shape.print_time * (1 + row + 1000 * column))
             })
         })
         .sum()
@@ -398,7 +483,7 @@ mod tests {
 
     #[rstest]
     #[case("F-7\n|#|\nL-J", None)]
-    fn test_choice(#[case] input: &str, #[case] expected: Option<((usize, usize), usize)>) {
+    fn test_choice(#[case] input: &str, #[case] expected: Option<((usize, usize), Direction)>) {
         let grid: Vec<&[u8]> = input.lines().map(str::as_bytes).collect();
         let circuit = Circuit::new(&grid);
         assert!(circuit.is_some());
