@@ -31,9 +31,9 @@ run: ## Run the puzzle of DAY on inputs/dayDAY.txt, e.g. make run DAY=01
 test: ## Run all tests
 	cargo nextest run
 
-test-one: ## Run the tests whose name matches T
+test-one: ## Run the tests of binary T, or else the tests whose name contains T, e.g. make test-one T=day01
 	$(if $(T),,$(error Set T, e.g. make test-one T=day01))
-	cargo nextest run -E 'test($(T))'
+	cargo nextest run $(if $(wildcard src/bin/$(T).rs),--bin '$(T)',-E 'test($(T))')
 
 fmt: ## Format Rust, TOML, Markdown, YAML, and JSON files
 	cargo fmt --all
