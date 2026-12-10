@@ -1,5 +1,4 @@
-use std::collections::hash_map::Entry;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 
 /// The lights that fix the grid's orientation, and where each one goes.
 const ANCHORS: [(u32, Point); 3] = [(1, (47, 30)), (2, (29, 59)), (3, (56, 35))];
@@ -31,17 +30,9 @@ fn parse_connections(input: &str) -> HashMap<u32, HashSet<u32>> {
 
 /// The fewest connections from `start` to every light that it reaches.
 fn distances(connections: &HashMap<u32, HashSet<u32>>, start: u32) -> HashMap<u32, i64> {
-    let mut distances = HashMap::from([(start, 0)]);
-    let mut queue = VecDeque::from([(start, 0)]);
-    while let Some((light, distance)) = queue.pop_front() {
-        for &other in connections.get(&light).into_iter().flatten() {
-            if let Entry::Vacant(entry) = distances.entry(other) {
-                entry.insert(distance + 1);
-                queue.push_back((other, distance + 1));
-            }
-        }
-    }
-    distances
+    aoc2026::distances(start, |light| {
+        connections.get(&light).into_iter().flatten().copied()
+    })
 }
 
 /// The corners of the grid: the only lights with two connections.

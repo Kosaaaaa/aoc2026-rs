@@ -15,6 +15,7 @@ unknown-git = "deny"
 
 [licenses]
 confidence-threshold = 0.95
+unused-allowed-license = "allow"
 allow = [
   "0BSD",
   "Apache-2.0",
