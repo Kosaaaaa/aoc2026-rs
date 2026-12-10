@@ -1,5 +1,4 @@
 use std::cmp::Reverse;
-use std::collections::hash_map::Entry;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
 
 type Position = (usize, usize);
@@ -36,24 +35,16 @@ fn open_neighbors(grid: &[&[u8]], (row, column): Position) -> [Option<Position>;
     })
 }
 
-fn distances(grid: &[&[u8]], start: Position) -> HashMap<Position, usize> {
-    let mut distances = HashMap::from([(start, 0)]);
-    let mut queue = VecDeque::from([(start, 0)]);
-    while let Some((position, distance)) = queue.pop_front() {
-        for neighbor in open_neighbors(grid, position).into_iter().flatten() {
-            if let Entry::Vacant(entry) = distances.entry(neighbor) {
-                entry.insert(distance + 1);
-                queue.push_back((neighbor, distance + 1));
-            }
-        }
-    }
-    distances
+fn distances(grid: &[&[u8]], start: Position) -> HashMap<Position, i64> {
+    aoc2026::distances(start, |position| {
+        open_neighbors(grid, position).into_iter().flatten()
+    })
 }
 
-fn cheapest_shelter_pairing(region: &str) -> Option<usize> {
+fn cheapest_shelter_pairing(region: &str) -> Option<i64> {
     let grid: Vec<&[u8]> = region.lines().map(str::as_bytes).collect();
     let shelters = positions(&grid, b'S');
-    let mut cost_by_taken_shelters: HashMap<u32, usize> = HashMap::from([(0, 0)]);
+    let mut cost_by_taken_shelters: HashMap<u32, i64> = HashMap::from([(0, 0)]);
     for robot in positions(&grid, b'@') {
         let distances = distances(&grid, robot);
         let mut next_costs = HashMap::new();
@@ -63,7 +54,7 @@ fn cheapest_shelter_pairing(region: &str) -> Option<usize> {
                 if taken & shelter_bit == 0
                     && let Some(distance) = distances.get(shelter)
                 {
-                    let next_cost = next_costs.entry(taken | shelter_bit).or_insert(usize::MAX);
+                    let next_cost = next_costs.entry(taken | shelter_bit).or_insert(i64::MAX);
                     *next_cost = (*next_cost).min(cost + distance);
                 }
             }
@@ -208,7 +199,7 @@ fn fewest_broadcasts(region: &str) -> Option<usize> {
     None
 }
 
-fn part_one(input: &str) -> usize {
+fn part_one(input: &str) -> i64 {
     input
         .split("\n\n")
         .map(|region| cheapest_shelter_pairing(region).unwrap_or_default())
@@ -238,7 +229,7 @@ mod tests {
         "###################\n#@#...#@....#@....#\n#.#.#.#.###.#.#####\n#...#.#.#.#.#.#...#\n#.#####.#.#.#.#.#.#\n#....S#...#S#...#S#\n###################\n\n#########################\n#@..#.#@....#@..#.#@....#\n#.###.#.#####.#.#.#####.#\n#.....#.#...#.#.#.#.#...#\n#####.#.#.###.###.#.#.###\n#....S#....S#....S#....S#\n#########################\n\n#########################\n#@..#...#@....#.#@......#\n#.#.#.#.#.#####.#.#.#####\n#.#...#.#.#.....#.#.....#\n#.#######.#.###.#.#####.#\n#...#...#.#...#.#.#...#.#\n#.#.#.###.###.#.#.###.#.#\n#.#....S#.....#S#...#..S#\n#########################",
         48384
     )]
-    fn test_part_one(#[case] input: &str, #[case] expected: usize) {
+    fn test_part_one(#[case] input: &str, #[case] expected: i64) {
         assert_eq!(part_one(input), expected);
     }
 

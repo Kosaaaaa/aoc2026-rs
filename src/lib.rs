@@ -1,8 +1,11 @@
 //! Helpers shared by the puzzle binaries in `src/bin/`.
 
+use std::collections::hash_map::Entry;
+use std::collections::{HashMap, VecDeque};
 use std::env;
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
+use std::hash::Hash;
 use std::io::{self, IsTerminal, Read, Write};
 use std::time::Instant;
 
@@ -45,6 +48,24 @@ pub fn solve<A: Display, B: Display>(
     writeln!(stdout)?;
     run_part(&mut stdout, style, 2, || part_two(&input))?;
     Ok(())
+}
+
+/// The fewest steps from `start` to every node that it reaches.
+pub fn distances<Node: Copy + Eq + Hash, Neighbors: IntoIterator<Item = Node>>(
+    start: Node,
+    neighbors: impl Fn(Node) -> Neighbors,
+) -> HashMap<Node, i64> {
+    let mut distances = HashMap::from([(start, 0)]);
+    let mut queue = VecDeque::from([(start, 0)]);
+    while let Some((node, distance)) = queue.pop_front() {
+        for neighbor in neighbors(node) {
+            if let Entry::Vacant(entry) = distances.entry(neighbor) {
+                entry.insert(distance + 1);
+                queue.push_back((neighbor, distance + 1));
+            }
+        }
+    }
+    distances
 }
 
 fn run_part<T: Display>(
