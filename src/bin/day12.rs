@@ -28,7 +28,6 @@ impl Door {
         }
     }
 
-    /// The row and column of the door in the middle of this side of a `size` by `size` square.
     fn position(self, size: usize) -> (usize, usize) {
         let middle = size / 2;
         match self {
@@ -70,23 +69,11 @@ impl Room {
     }
 }
 
-/// Fewest steps between the doors in the middle of the sides of a fully deployed room, and from its
-/// leftmost to its rightmost column.
-///
-/// A larger map is modeled as neighboring blocks linked only through the doors in the middle of
-/// their shared side, so these distances are all that it needs to know about a block.
-// shortcut: a block's side has a door for every mundane room along it, and a path through an
-// off-middle door could be shorter. The model matches the example answer; track distances per door
-// if an answer comes out too high.
 #[derive(Clone, Copy)]
 struct Block {
-    /// Indexed by the [`Door::index`] of the start door, then of the end door.
     between: [[Option<u64>; 4]; 4],
-    /// From any open cell in the leftmost column to each door.
     from_left: [Option<u64>; 4],
-    /// From each door to any open cell in the rightmost column.
     to_right: [Option<u64>; 4],
-    /// From any open cell in the leftmost column to any open cell in the rightmost column.
     across: Option<u64>,
 }
 
@@ -121,7 +108,6 @@ impl Block {
                     .and_then(|&distance| u64::try_from(distance).ok());
             }
         }
-        // The only opening along each outer wall is its door.
         let left = between[Door::Left.index()];
         Self {
             between,
@@ -207,8 +193,6 @@ impl Block {
     }
 }
 
-/// The fewest steps from any of the `starts` to every node, where `neighbors` gives the nodes that
-/// a node leads to and the steps that each takes.
 fn dijkstra<Neighbors: IntoIterator<Item = (usize, u64)>>(
     starts: &[(usize, u64)],
     node_count: usize,
@@ -243,8 +227,8 @@ fn fewest_steps(input: &str, expansions: usize) -> Option<u64> {
         .iter()
         .map(|(&name, room)| (name, Block::mundane(&room.shape)))
         .collect();
-    // The map before any expansion is already one recursive deployment of the start room.
-    for _ in 0..=expansions {
+    let deployments = expansions + 1;
+    for _ in 0..deployments {
         blocks = rooms
             .iter()
             .map(|(&name, room)| Some((name, Block::recursive(&room.template, &blocks)?)))
