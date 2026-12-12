@@ -78,7 +78,7 @@ struct Block {
 }
 
 impl Block {
-    fn mundane(shape: &[Vec<bool>]) -> Self {
+    fn mundane(shape: &[Vec<bool>]) -> Option<Self> {
         let size = shape.len();
         let is_open = |(row, column): (usize, usize)| {
             shape
@@ -86,6 +86,13 @@ impl Block {
                 .and_then(|cells| cells.get(column))
                 .is_some_and(|&open| open)
         };
+        let doors = Door::ALL.map(|door| door.position(size));
+        let walls_open_only_at_doors = (0..size)
+            .flat_map(|index| [(0, index), (size - 1, index), (index, 0), (index, size - 1)])
+            .all(|cell| !is_open(cell) || doors.contains(&cell));
+        if !walls_open_only_at_doors {
+            return None;
+        }
         let mut between = [[None; 4]; 4];
         for from in Door::ALL {
             let start = from.position(size);
@@ -109,12 +116,12 @@ impl Block {
             }
         }
         let left = between[Door::Left.index()];
-        Self {
+        Some(Self {
             between,
             from_left: left,
             to_right: Door::ALL.map(|door| between[door.index()][Door::Right.index()]),
             across: left[Door::Right.index()],
-        }
+        })
     }
 
     fn recursive(template: &[Vec<char>], blocks: &HashMap<char, Self>) -> Option<Self> {
@@ -225,8 +232,8 @@ fn fewest_steps(input: &str, expansions: usize) -> Option<u64> {
         .collect::<Option<HashMap<_, _>>>()?;
     let mut blocks: HashMap<_, _> = rooms
         .iter()
-        .map(|(&name, room)| (name, Block::mundane(&room.shape)))
-        .collect();
+        .map(|(&name, room)| Some((name, Block::mundane(&room.shape)?)))
+        .collect::<Option<_>>()?;
     let deployments = expansions + 1;
     for _ in 0..deployments {
         blocks = rooms
@@ -257,6 +264,10 @@ mod tests {
 
     #[rstest]
     #[case(EXAMPLE, 0, Some(40))]
+    #[case(EXAMPLE, 1, Some(222))]
+    #[case(EXAMPLE, 2, Some(1168))]
+    #[case(EXAMPLE, 3, Some(6006))]
+    #[case("Room \"T\":\n\nTTT\nTTT\nTTT\n\n..#\n...\n#.#\n", 0, None)]
     fn test_fewest_steps(
         #[case] input: &str,
         #[case] expansions: usize,
