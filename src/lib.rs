@@ -6,7 +6,7 @@ use std::env;
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 use std::hash::Hash;
-use std::io::{self, IsTerminal, Read, Write};
+use std::io::{self, IsTerminal, Write};
 use std::time::Instant;
 
 use peak_alloc::PeakAlloc;
@@ -35,19 +35,38 @@ pub fn solve<A: Display, B: Display>(
     part_one: impl FnOnce(&str) -> A,
     part_two: impl FnOnce(&str) -> B,
 ) -> Result<(), Box<dyn Error>> {
-    let mut input = String::new();
-    io::stdin().read_to_string(&mut input)?;
+    let input = io::read_to_string(io::stdin())?;
     let mut stdout = io::stdout().lock();
-    let style =
-        if stdout.is_terminal() && env::var_os("NO_COLOR").is_none_or(|value| value.is_empty()) {
-            &COLOR
-        } else {
-            &PLAIN
-        };
+    let style = style(&stdout);
     run_part(&mut stdout, style, 1, || part_one(&input))?;
     writeln!(stdout)?;
     run_part(&mut stdout, style, 2, || part_two(&input))?;
     Ok(())
+}
+
+/// Like [`solve`], for a puzzle that has only one part.
+///
+/// # Errors
+///
+/// Returns an error if reading stdin or writing to stdout fails.
+///
+/// # Panics
+///
+/// Panics if `part_one` panics.
+pub fn solve_part_one<A: Display>(part_one: impl FnOnce(&str) -> A) -> Result<(), Box<dyn Error>> {
+    let input = io::read_to_string(io::stdin())?;
+    let mut stdout = io::stdout().lock();
+    let style = style(&stdout);
+    run_part(&mut stdout, style, 1, || part_one(&input))?;
+    Ok(())
+}
+
+fn style(stdout: &impl IsTerminal) -> &'static Style {
+    if stdout.is_terminal() && env::var_os("NO_COLOR").is_none_or(|value| value.is_empty()) {
+        &COLOR
+    } else {
+        &PLAIN
+    }
 }
 
 /// The fewest steps from `start` to every node that it reaches.
