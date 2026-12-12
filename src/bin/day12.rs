@@ -5,7 +5,7 @@ const START_ROOM: char = 'T';
 const EXPANSIONS: usize = 8;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    aoc2026::solve(part_one, part_two)
+    aoc2026::solve_part_one(part_one)
 }
 
 #[derive(Clone, Copy)]
@@ -257,10 +257,6 @@ fn part_one(input: &str) -> u64 {
     fewest_steps(input, EXPANSIONS).unwrap_or_default()
 }
 
-fn part_two(_input: &str) -> usize {
-    todo!("solve part two")
-}
-
 #[cfg(test)]
 mod tests {
     use rstest::rstest;
@@ -283,10 +279,5 @@ mod tests {
         #[case] expected: Option<u64>,
     ) {
         assert_eq!(fewest_steps(input, expansions), expected);
-    }
-
-    #[test]
-    fn test_part_two() {
-        assert_eq!(part_two(""), 0);
     }
 }
